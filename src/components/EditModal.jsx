@@ -1,610 +1,622 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import useEditorStore from "../stores/useEditorStore";
-import { X, Save, Eye, Type, Palette } from "lucide-react";
+import {
+	X,
+	Save,
+	Type,
+	Palette,
+	Settings,
+	Layout,
+	Image as ImageIcon,
+	Square,
+} from "lucide-react";
 
-const EditModal = ({ sectionId, blockId, isOpen, onClose }) => {
-	const {
-		getSection,
-		getBlock,
-		updateSectionBackground,
-		updateBlockText,
-		updateBlockColor,
-	} = useEditorStore();
+const EditModal = ({ sectionId, blockId, editType, isOpen, onClose }) => {
+	const { getSection, getBlock, updateSection, updateBlock } = useEditorStore();
 
 	const section = getSection(sectionId);
 	const block = blockId ? getBlock(sectionId, blockId) : null;
 
-	const [localText, setLocalText] = useState("");
-	const [localBgColor, setLocalBgColor] = useState("#ffffff");
-	const [localTextColor, setLocalTextColor] = useState("#000000");
-	const [localBtnColor, setLocalBtnColor] = useState("#717400");
-	const [activeTab, setActiveTab] = useState("text");
-	const modalRef = useRef(null);
+	const [activeTab, setActiveTab] = useState("content");
+	const [formData, setFormData] = useState({});
 
-	// Close modal on Escape key
+	// Initialize form data
 	useEffect(() => {
-		const handleEscape = (e) => {
-			if (e.key === "Escape" && isOpen) {
-				onClose();
-			}
-		};
-
-		window.addEventListener("keydown", handleEscape);
-		return () => window.removeEventListener("keydown", handleEscape);
-	}, [isOpen, onClose]);
-
-	// Focus trap for accessibility
-	useEffect(() => {
-		if (isOpen && modalRef.current) {
-			const focusableElements = modalRef.current.querySelectorAll(
-				'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-			);
-			const firstElement = focusableElements[0];
-			const lastElement = focusableElements[focusableElements.length - 1];
-
-			if (firstElement) firstElement.focus();
-
-			const handleTab = (e) => {
-				if (e.key === "Tab") {
-					if (e.shiftKey) {
-						if (document.activeElement === firstElement) {
-							lastElement.focus();
-							e.preventDefault();
-						}
-					} else {
-						if (document.activeElement === lastElement) {
-							firstElement.focus();
-							e.preventDefault();
-						}
-					}
-				}
+		if (editType === "section" && section) {
+			const sectionData = {
+				name: section.name || "",
+				background_color: section.settings?.background_color || "#ffffff",
+				padding_top: section.settings?.padding_desktop?.top || "",
+				padding_bottom: section.settings?.padding_desktop?.bottom || "",
+				padding_left: section.settings?.padding_desktop?.left || "",
+				padding_right: section.settings?.padding_desktop?.right || "",
 			};
-
-			modalRef.current.addEventListener("keydown", handleTab);
-			return () => modalRef.current?.removeEventListener("keydown", handleTab);
+			// eslint-disable-next-line react-hooks/set-state-in-effect
+			setFormData(sectionData);
+			setActiveTab("layout");
+		} else if (editType === "block" && block) {
+			const blockData = {
+				name: block.name || "",
+				text: block.settings?.text || "",
+				color_body: block.settings?.color_body || "#000000",
+				background_color: block.settings?.background_color || "",
+				border_width: block.settings?.border_width || "",
+				border_color: block.settings?.border_color || "",
+				border_radius: block.settings?.border_radius || "",
+				padding_top: block.settings?.padding_desktop?.top || "",
+				padding_bottom: block.settings?.padding_desktop?.bottom || "",
+				margin_top: block.settings?.margin_desktop?.top || "",
+				margin_bottom: block.settings?.margin_desktop?.bottom || "",
+				btn_text: block.settings?.btn_text || "",
+				btn_background_color: block.settings?.btn_background_color || "#717400",
+				btn_text_color: block.settings?.btn_text_color || "#ffffff",
+				btn_border_radius: block.settings?.btn_border_radius || "",
+			};
+			setFormData(blockData);
+			setActiveTab(block.type === "text" ? "content" : "settings");
 		}
-	}, [isOpen]);
+	}, [section, block, editType]);
 
-	useEffect(() => {
-		if (block) {
-			setLocalText(block.settings?.text || "");
-			setLocalTextColor(block.settings?.color_body || "#000000");
-			setLocalBtnColor(block.settings?.btn_background_color || "#717400");
-			setActiveTab("text");
-		} else if (section) {
-			setLocalBgColor(section.settings?.background_color || "#ffffff");
-		}
-	}, [section, block]);
+	const handleInputChange = (field, value) => {
+		setFormData((prev) => ({ ...prev, [field]: value }));
+	};
 
 	const handleSave = () => {
-		if (block) {
-			if (activeTab === "text") {
-				updateBlockText(sectionId, blockId, localText);
-			} else if (activeTab === "colors") {
-				updateBlockColor(sectionId, blockId, "color_body", localTextColor);
-				if (block.settings?.btn_background_color) {
-					updateBlockColor(
-						sectionId,
-						blockId,
-						"btn_background_color",
-						localBtnColor
-					);
-				}
-			}
-		} else if (section) {
-			updateSectionBackground(sectionId, localBgColor);
+		if (editType === "section") {
+			const updates = {
+				name: formData.name,
+				"settings.background_color": formData.background_color,
+				"settings.padding_desktop.top": formData.padding_top,
+				"settings.padding_desktop.bottom": formData.padding_bottom,
+				"settings.padding_desktop.left": formData.padding_left,
+				"settings.padding_desktop.right": formData.padding_right,
+			};
+			updateSection(sectionId, updates);
+		} else if (editType === "block") {
+			const updates = {
+				name: formData.name,
+				"settings.text": formData.text,
+				"settings.color_body": formData.color_body,
+				"settings.background_color": formData.background_color,
+				"settings.border_width": formData.border_width,
+				"settings.border_color": formData.border_color,
+				"settings.border_radius": formData.border_radius,
+				"settings.padding_desktop.top": formData.padding_top,
+				"settings.padding_desktop.bottom": formData.padding_bottom,
+				"settings.margin_desktop.top": formData.margin_top,
+				"settings.margin_desktop.bottom": formData.margin_bottom,
+				"settings.btn_text": formData.btn_text,
+				"settings.btn_background_color": formData.btn_background_color,
+				"settings.btn_text_color": formData.btn_text_color,
+				"settings.btn_border_radius": formData.btn_border_radius,
+			};
+			updateBlock(sectionId, blockId, updates);
 		}
 		onClose();
 	};
 
-	const handleBackdropClick = (e) => {
-		if (e.target === e.currentTarget) {
-			onClose();
-		}
-	};
-
 	if (!isOpen || !section) return null;
 
-	const isEditingBlock = Boolean(block);
-	const title = isEditingBlock
-		? `Edit ${block.name || block.type}`
-		: `Edit ${section.name}`;
+	const title =
+		editType === "section"
+			? `Edit Section: ${section.name}`
+			: `Edit ${block?.type} Block`;
 
-	// Common color presets
-	const colorPresets = [
-		{ name: "Primary Green", value: "#717400" },
-		{ name: "Dark Teal", value: "#39695d" },
-		{ name: "Blue", value: "#0072EF" },
-		{ name: "Red", value: "#c54e45" },
-		{ name: "Black", value: "#000000" },
-		{ name: "White", value: "#ffffff" },
-		{ name: "Light Gray", value: "#f3f4f6" },
-		{ name: "Light Blue", value: "#c7dbe2" },
-		{ name: "Peach", value: "#fdf5f3" },
-		{ name: "Orange", value: "#eea83b" },
-	];
+	const renderSectionEditor = () => (
+		<div className="space-y-6">
+			{/* Section Info */}
+			<div className="card bg-base-200">
+				<div className="card-body">
+					<div className="form-control">
+						<label className="label">
+							<span className="label-text font-medium">Section Name</span>
+						</label>
+						<input
+							type="text"
+							className="input input-bordered"
+							value={formData.name}
+							onChange={(e) => handleInputChange("name", e.target.value)}
+						/>
+					</div>
+				</div>
+			</div>
 
-	// Quick action buttons
-	const quickActions = [
-		{ label: "Bold", html: "<strong>Bold Text</strong>" },
-		{ label: "Italic", html: "<em>Italic Text</em>" },
-		{ label: "Heading 1", html: "<h1>Heading 1</h1>" },
-		{ label: "Heading 2", html: "<h2>Heading 2</h2>" },
-		{ label: "Paragraph", html: "<p>Paragraph text</p>" },
-		{ label: "List", html: "<ul><li>List item</li></ul>" },
-	];
+			{/* Layout Settings */}
+			{activeTab === "layout" && (
+				<div className="space-y-4">
+					<div className="card bg-base-200">
+						<div className="card-body">
+							<div className="flex items-center gap-2 mb-4">
+								<Palette size={20} />
+								<span className="font-medium">Background Color</span>
+							</div>
+							<div className="flex items-center gap-4">
+								<input
+									type="color"
+									value={formData.background_color}
+									onChange={(e) =>
+										handleInputChange("background_color", e.target.value)
+									}
+									className="w-12 h-12 cursor-pointer rounded"
+								/>
+								<input
+									type="text"
+									value={formData.background_color}
+									onChange={(e) =>
+										handleInputChange("background_color", e.target.value)
+									}
+									className="input input-bordered flex-1 font-mono"
+								/>
+							</div>
+						</div>
+					</div>
+
+					<div className="card bg-base-200">
+						<div className="card-body">
+							<div className="flex items-center gap-2 mb-4">
+								<Layout size={20} />
+								<span className="font-medium">Padding</span>
+							</div>
+							<div className="grid grid-cols-2 gap-4">
+								<div className="form-control">
+									<label className="label">
+										<span className="label-text">Top</span>
+									</label>
+									<div className="flex items-center gap-2">
+										<input
+											type="number"
+											className="input input-bordered w-full"
+											value={formData.padding_top}
+											onChange={(e) =>
+												handleInputChange("padding_top", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+								</div>
+								<div className="form-control">
+									<label className="label">
+										<span className="label-text">Bottom</span>
+									</label>
+									<input
+										type="number"
+										className="input input-bordered w-full"
+										value={formData.padding_bottom}
+										onChange={(e) =>
+											handleInputChange("padding_bottom", e.target.value)
+										}
+										placeholder="px"
+									/>
+								</div>
+								<div className="form-control">
+									<label className="label">
+										<span className="label-text">Left</span>
+									</label>
+									<input
+										type="number"
+										className="input input-bordered w-full"
+										value={formData.padding_left}
+										onChange={(e) =>
+											handleInputChange("padding_left", e.target.value)
+										}
+										placeholder="px"
+									/>
+								</div>
+								<div className="form-control">
+									<label className="label">
+										<span className="label-text">Right</span>
+									</label>
+									<input
+										type="number"
+										className="input input-bordered w-full"
+										value={formData.padding_right}
+										onChange={(e) =>
+											handleInputChange("padding_right", e.target.value)
+										}
+										placeholder="px"
+									/>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+
+	const renderBlockEditor = () => {
+		if (!block) return null;
+
+		return (
+			<div className="space-y-6">
+				{/* Block Info */}
+				<div className="card bg-base-200">
+					<div className="card-body">
+						<div className="form-control">
+							<label className="label">
+								<span className="label-text font-medium">Block Name</span>
+							</label>
+							<input
+								type="text"
+								className="input input-bordered"
+								value={formData.name}
+								onChange={(e) => handleInputChange("name", e.target.value)}
+								placeholder="Enter block name"
+							/>
+						</div>
+					</div>
+				</div>
+
+				{/* Tabs */}
+				<div className="tabs tabs-boxed">
+					{block.type === "text" && (
+						<button
+							className={`tab ${activeTab === "content" ? "tab-active" : ""}`}
+							onClick={() => setActiveTab("content")}>
+							<Type size={16} />
+							Content
+						</button>
+					)}
+					<button
+						className={`tab ${activeTab === "settings" ? "tab-active" : ""}`}
+						onClick={() => setActiveTab("settings")}>
+						<Settings size={16} />
+						Settings
+					</button>
+					<button
+						className={`tab ${activeTab === "layout" ? "tab-active" : ""}`}
+						onClick={() => setActiveTab("layout")}>
+						<Layout size={16} />
+						Layout
+					</button>
+				</div>
+
+				{/* Content Tab */}
+				{activeTab === "content" && block.type === "text" && (
+					<div className="card bg-base-200">
+						<div className="card-body">
+							<div className="form-control">
+								<label className="label">
+									<span className="label-text font-medium">Text Content</span>
+								</label>
+								<textarea
+									className="textarea textarea-bordered h-64 font-mono"
+									value={formData.text}
+									onChange={(e) => handleInputChange("text", e.target.value)}
+									placeholder="Enter your text content..."
+								/>
+							</div>
+						</div>
+					</div>
+				)}
+
+				{/* Settings Tab */}
+				{activeTab === "settings" && (
+					<div className="space-y-4">
+						{/* CTA Button Settings */}
+						{block.type === "cta" && (
+							<div className="card bg-base-200">
+								<div className="card-body">
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text font-medium">
+												Button Text
+											</span>
+										</label>
+										<input
+											type="text"
+											className="input input-bordered"
+											value={formData.btn_text}
+											onChange={(e) =>
+												handleInputChange("btn_text", e.target.value)
+											}
+											placeholder="Call to Action"
+										/>
+									</div>
+									<div className="grid grid-cols-2 gap-4 mt-4">
+										<div className="form-control">
+											<label className="label">
+												<span className="label-text">Button Color</span>
+											</label>
+											<div className="flex items-center gap-2">
+												<input
+													type="color"
+													value={formData.btn_background_color}
+													onChange={(e) =>
+														handleInputChange(
+															"btn_background_color",
+															e.target.value
+														)
+													}
+													className="w-8 h-8 cursor-pointer"
+												/>
+												<input
+													type="text"
+													className="input input-bordered flex-1"
+													value={formData.btn_background_color}
+													onChange={(e) =>
+														handleInputChange(
+															"btn_background_color",
+															e.target.value
+														)
+													}
+												/>
+											</div>
+										</div>
+										<div className="form-control">
+											<label className="label">
+												<span className="label-text">Text Color</span>
+											</label>
+											<div className="flex items-center gap-2">
+												<input
+													type="color"
+													value={formData.btn_text_color}
+													onChange={(e) =>
+														handleInputChange("btn_text_color", e.target.value)
+													}
+													className="w-8 h-8 cursor-pointer"
+												/>
+												<input
+													type="text"
+													className="input input-bordered flex-1"
+													value={formData.btn_text_color}
+													onChange={(e) =>
+														handleInputChange("btn_text_color", e.target.value)
+													}
+												/>
+											</div>
+										</div>
+									</div>
+									<div className="form-control mt-4">
+										<label className="label">
+											<span className="label-text">Border Radius</span>
+										</label>
+										<input
+											type="number"
+											className="input input-bordered"
+											value={formData.btn_border_radius}
+											onChange={(e) =>
+												handleInputChange("btn_border_radius", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+								</div>
+							</div>
+						)}
+
+						{/* Colors */}
+						<div className="card bg-base-200">
+							<div className="card-body">
+								<div className="flex items-center gap-2 mb-4">
+									<Palette size={20} />
+									<span className="font-medium">Colors</span>
+								</div>
+								<div className="grid grid-cols-2 gap-4">
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Text Color</span>
+										</label>
+										<div className="flex items-center gap-2">
+											<input
+												type="color"
+												value={formData.color_body}
+												onChange={(e) =>
+													handleInputChange("color_body", e.target.value)
+												}
+												className="w-8 h-8 cursor-pointer"
+											/>
+											<input
+												type="text"
+												className="input input-bordered flex-1"
+												value={formData.color_body}
+												onChange={(e) =>
+													handleInputChange("color_body", e.target.value)
+												}
+											/>
+										</div>
+									</div>
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Background</span>
+										</label>
+										<div className="flex items-center gap-2">
+											<input
+												type="color"
+												value={formData.background_color}
+												onChange={(e) =>
+													handleInputChange("background_color", e.target.value)
+												}
+												className="w-8 h-8 cursor-pointer"
+											/>
+											<input
+												type="text"
+												className="input input-bordered flex-1"
+												value={formData.background_color}
+												onChange={(e) =>
+													handleInputChange("background_color", e.target.value)
+												}
+											/>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				)}
+
+				{/* Layout Tab */}
+				{activeTab === "layout" && (
+					<div className="space-y-4">
+						{/* Borders */}
+						<div className="card bg-base-200">
+							<div className="card-body">
+								<div className="flex items-center gap-2 mb-4">
+									<Square size={20} />
+									<span className="font-medium">Borders</span>
+								</div>
+								<div className="grid grid-cols-3 gap-4">
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Width</span>
+										</label>
+										<input
+											type="number"
+											className="input input-bordered"
+											value={formData.border_width}
+											onChange={(e) =>
+												handleInputChange("border_width", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Color</span>
+										</label>
+										<input
+											type="color"
+											value={formData.border_color}
+											onChange={(e) =>
+												handleInputChange("border_color", e.target.value)
+											}
+											className="w-full h-10 cursor-pointer"
+										/>
+									</div>
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Radius</span>
+										</label>
+										<input
+											type="number"
+											className="input input-bordered"
+											value={formData.border_radius}
+											onChange={(e) =>
+												handleInputChange("border_radius", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						{/* Spacing */}
+						<div className="card bg-base-200">
+							<div className="card-body">
+								<div className="flex items-center gap-2 mb-4">
+									<Layout size={20} />
+									<span className="font-medium">Spacing</span>
+								</div>
+								<div className="grid grid-cols-2 gap-4">
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Padding Top</span>
+										</label>
+										<input
+											type="number"
+											className="input input-bordered"
+											value={formData.padding_top}
+											onChange={(e) =>
+												handleInputChange("padding_top", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Padding Bottom</span>
+										</label>
+										<input
+											type="number"
+											className="input input-bordered"
+											value={formData.padding_bottom}
+											onChange={(e) =>
+												handleInputChange("padding_bottom", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Margin Top</span>
+										</label>
+										<input
+											type="number"
+											className="input input-bordered"
+											value={formData.margin_top}
+											onChange={(e) =>
+												handleInputChange("margin_top", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+									<div className="form-control">
+										<label className="label">
+											<span className="label-text">Margin Bottom</span>
+										</label>
+										<input
+											type="number"
+											className="input input-bordered"
+											value={formData.margin_bottom}
+											onChange={(e) =>
+												handleInputChange("margin_bottom", e.target.value)
+											}
+											placeholder="px"
+										/>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				)}
+			</div>
+		);
+	};
 
 	return (
-		<div
-			className={`modal ${isOpen ? "modal-open" : ""}`}
-			onClick={handleBackdropClick}
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="modal-title">
-			<div
-				ref={modalRef}
-				className="modal-box max-w-4xl p-0 overflow-hidden bg-base-100 transform transition-all duration-300 scale-95"
-				style={{ maxHeight: "90vh" }}>
-				{/* Modal Header */}
-				<div className="sticky top-0 z-10 bg-base-100 border-b border-base-300 px-6 py-4">
+		<div className={`modal ${isOpen ? "modal-open" : ""}`}>
+			<div className="modal-box max-w-3xl max-h-[90vh] overflow-hidden p-0">
+				{/* Header */}
+				<div className="sticky top-0 bg-base-100 border-b p-6">
 					<div className="flex items-center justify-between">
 						<div>
-							<h2
-								id="modal-title"
-								className="text-2xl font-bold flex items-center gap-2">
-								{isEditingBlock && block.type === "text" && <Type size={24} />}
-								{isEditingBlock && block.type === "cta" && (
-									<Palette size={24} />
-								)}
-								{title}
-							</h2>
+							<h2 className="text-2xl font-bold">{title}</h2>
 							<p className="text-sm text-base-content/60 mt-1">
-								{isEditingBlock
-									? `Section: ${section.name} • Type: ${block.type}`
-									: `Edit section background color`}
+								{editType === "section"
+									? "Section settings"
+									: `${block?.type} block settings`}
 							</p>
 						</div>
 						<button
 							onClick={onClose}
-							className="btn btn-circle btn-sm btn-ghost"
-							aria-label="Close modal">
+							className="btn btn-circle btn-sm btn-ghost">
 							<X size={20} />
 						</button>
 					</div>
 				</div>
 
-				{/* Modal Content - Scrollable */}
+				{/* Content */}
 				<div
 					className="p-6 overflow-y-auto"
-					style={{ maxHeight: "calc(90vh - 140px)" }}>
-					{isEditingBlock ? (
-						<div className="space-y-6">
-							{/* Tabs */}
-							<div className="tabs tabs-boxed tabs-lg bg-base-200">
-								<button
-									className={`tab flex items-center gap-2 ${
-										activeTab === "text" ? "tab-active" : ""
-									}`}
-									onClick={() => setActiveTab("text")}>
-									<Type size={18} />
-									Text Content
-								</button>
-								<button
-									className={`tab flex items-center gap-2 ${
-										activeTab === "colors" ? "tab-active" : ""
-									}`}
-									onClick={() => setActiveTab("colors")}>
-									<Palette size={18} />
-									Colors
-								</button>
-								<button
-									className={`tab flex items-center gap-2 ${
-										activeTab === "preview" ? "tab-active" : ""
-									}`}
-									onClick={() => setActiveTab("preview")}>
-									<Eye size={18} />
-									Preview
-								</button>
-							</div>
-
-							{/* Text Editor */}
-							{activeTab === "text" && (
-								<div className="space-y-4">
-									{/* Quick Actions */}
-									<div className="bg-base-200 rounded-lg p-4">
-										<label className="label">
-											<span className="label-text font-medium">
-												Quick Formatting
-											</span>
-										</label>
-										<div className="flex flex-wrap gap-2">
-											{quickActions.map((action, index) => (
-												<button
-													key={index}
-													onClick={() => {
-														const textarea =
-															document.querySelector(".text-editor");
-														const start = textarea.selectionStart;
-														const end = textarea.selectionEnd;
-														const selectedText = localText.substring(
-															start,
-															end
-														);
-														const newText =
-															localText.substring(0, start) +
-															action.html.replace(
-																"Text",
-																selectedText || "Text"
-															) +
-															localText.substring(end);
-														setLocalText(newText);
-													}}
-													className="btn btn-sm btn-outline">
-													{action.label}
-												</button>
-											))}
-										</div>
-									</div>
-
-									{/* Text Editor */}
-									<div className="form-control">
-										<label className="label">
-											<span className="label-text font-medium">
-												HTML Content
-											</span>
-											<span className="label-text-alt">
-												Supports basic HTML tags
-											</span>
-										</label>
-										<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-											<div>
-												<textarea
-													className="textarea textarea-bordered h-64 w-full font-mono text-sm text-editor"
-													value={localText}
-													onChange={(e) => setLocalText(e.target.value)}
-													placeholder="<h1>Your Heading</h1>
-<p>Your paragraph text here...</p>"
-												/>
-											</div>
-											<div className="bg-base-100 border rounded-lg p-4 overflow-auto">
-												<div className="text-sm text-base-content/60 mb-2">
-													Live Preview:
-												</div>
-												<div
-													className="prose prose-sm max-w-none"
-													dangerouslySetInnerHTML={{
-														__html:
-															localText ||
-															'<p class="text-base-content/40">Preview will appear here...</p>',
-													}}
-												/>
-											</div>
-										</div>
-									</div>
-								</div>
-							)}
-
-							{/* Color Editor */}
-							{activeTab === "colors" && (
-								<div className="space-y-6">
-									{/* Text Color */}
-									<div className="card bg-base-200">
-										<div className="card-body p-4">
-											<label className="label">
-												<span className="label-text font-medium">
-													Text Color
-												</span>
-											</label>
-											<div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
-												<div className="flex items-center gap-4">
-													<div className="relative">
-														<input
-															type="color"
-															value={localTextColor}
-															onChange={(e) =>
-																setLocalTextColor(e.target.value)
-															}
-															className="w-16 h-16 cursor-pointer rounded-lg border-2 border-base-300"
-															aria-label="Text color picker"
-														/>
-														<div
-															className="absolute inset-0 rounded-lg border-4 border-base-100 pointer-events-none"
-															style={{
-																boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.1)",
-															}}
-														/>
-													</div>
-													<div className="form-control flex-1">
-														<div className="label">
-															<span className="label-text-alt">HEX Color</span>
-														</div>
-														<input
-															type="text"
-															value={localTextColor}
-															onChange={(e) =>
-																setLocalTextColor(e.target.value)
-															}
-															className="input input-bordered font-mono"
-															placeholder="#000000"
-														/>
-													</div>
-												</div>
-												<div className="flex-1">
-													<div className="label">
-														<span className="label-text-alt">Preview</span>
-													</div>
-													<div
-														className="p-3 rounded-lg bg-base-100 border"
-														style={{ color: localTextColor }}>
-														This is how your text will look
-													</div>
-												</div>
-											</div>
-										</div>
-									</div>
-
-									{/* Button Color (if applicable) */}
-									{block.settings?.btn_background_color && (
-										<div className="card bg-base-200">
-											<div className="card-body p-4">
-												<label className="label">
-													<span className="label-text font-medium">
-														Button Color
-													</span>
-												</label>
-												<div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
-													<div className="flex items-center gap-4">
-														<div className="relative">
-															<input
-																type="color"
-																value={localBtnColor}
-																onChange={(e) =>
-																	setLocalBtnColor(e.target.value)
-																}
-																className="w-16 h-16 cursor-pointer rounded-lg border-2 border-base-300"
-																aria-label="Button color picker"
-															/>
-															<div
-																className="absolute inset-0 rounded-lg border-4 border-base-100 pointer-events-none"
-																style={{
-																	boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.1)",
-																}}
-															/>
-														</div>
-														<div className="form-control flex-1">
-															<div className="label">
-																<span className="label-text-alt">
-																	HEX Color
-																</span>
-															</div>
-															<input
-																type="text"
-																value={localBtnColor}
-																onChange={(e) =>
-																	setLocalBtnColor(e.target.value)
-																}
-																className="input input-bordered font-mono"
-																placeholder="#717400"
-															/>
-														</div>
-													</div>
-													<div className="flex-1">
-														<div className="label">
-															<span className="label-text-alt">Preview</span>
-														</div>
-														<button
-															className="btn btn-lg min-w-[120px]"
-															style={{
-																backgroundColor: localBtnColor,
-																color: "#ffffff",
-																borderRadius: block.settings.btn_border_radius
-																	? `${block.settings.btn_border_radius}px`
-																	: undefined,
-															}}>
-															{block.settings.btn_text || "Button"}
-														</button>
-													</div>
-												</div>
-											</div>
-										</div>
-									)}
-
-									{/* Color Presets */}
-									<div className="card bg-base-200">
-										<div className="card-body p-4">
-											<label className="label">
-												<span className="label-text font-medium">
-													Color Presets
-												</span>
-											</label>
-											<div className="grid grid-cols-5 lg:grid-cols-10 gap-2">
-												{colorPresets.map((color) => (
-													<button
-														key={color.value}
-														className="group relative w-10 h-10 rounded-lg border-2 border-base-300 transition-transform hover:scale-110 focus:scale-110 focus:outline-none focus:ring-2 focus:ring-primary"
-														style={{ backgroundColor: color.value }}
-														onClick={() => {
-															if (block.settings?.btn_background_color) {
-																setLocalBtnColor(color.value);
-															} else {
-																setLocalTextColor(color.value);
-															}
-														}}
-														aria-label={`Select ${color.name} color`}
-														title={`${color.name}: ${color.value}`}>
-														<div className="absolute inset-0 rounded-lg border-2 border-base-100 opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity" />
-													</button>
-												))}
-											</div>
-										</div>
-									</div>
-								</div>
-							)}
-
-							{/* Preview Tab */}
-							{activeTab === "preview" && (
-								<div className="card bg-base-100 border-2 border-dashed border-base-300">
-									<div className="card-body">
-										<div className="flex items-center justify-between mb-4">
-											<h3 className="font-medium">Live Preview</h3>
-											<div className="text-sm text-base-content/60">
-												{block.type === "text" ? "Text Block" : "Button"}
-											</div>
-										</div>
-										<div className="p-6 rounded-lg bg-base-200">
-											<div
-												className="prose max-w-none"
-												dangerouslySetInnerHTML={{
-													__html:
-														localText ||
-														"<p>Your content will appear here...</p>",
-												}}
-												style={{ color: localTextColor }}
-											/>
-											{block.settings?.btn_background_color && (
-												<div className="mt-6 text-center">
-													<button
-														className="btn btn-lg"
-														style={{
-															backgroundColor: localBtnColor,
-															color: "#ffffff",
-															borderRadius: block.settings.btn_border_radius
-																? `${block.settings.btn_border_radius}px`
-																: undefined,
-														}}>
-														{block.settings.btn_text || "Call to Action"}
-													</button>
-												</div>
-											)}
-										</div>
-									</div>
-								</div>
-							)}
-						</div>
-					) : (
-						// Section Background Color Editor
-						<div className="space-y-6">
-							<div className="card bg-base-200">
-								<div className="card-body">
-									<label className="label">
-										<span className="label-text font-medium">
-											Section Background Color
-										</span>
-										<span className="label-text-alt">
-											This color will be applied to the entire section
-										</span>
-									</label>
-									<div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center">
-										<div className="flex-1">
-											<div className="flex items-center gap-4">
-												<div className="relative">
-													<input
-														type="color"
-														value={localBgColor}
-														onChange={(e) => setLocalBgColor(e.target.value)}
-														className="w-20 h-20 cursor-pointer rounded-lg border-2 border-base-300"
-														aria-label="Background color picker"
-													/>
-													<div
-														className="absolute inset-0 rounded-lg border-4 border-base-100 pointer-events-none"
-														style={{
-															boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.1)",
-														}}
-													/>
-												</div>
-												<div className="form-control flex-1">
-													<div className="label">
-														<span className="label-text-alt">HEX Color</span>
-													</div>
-													<input
-														type="text"
-														value={localBgColor}
-														onChange={(e) => setLocalBgColor(e.target.value)}
-														className="input input-bordered input-lg font-mono"
-														placeholder="#ffffff"
-													/>
-												</div>
-											</div>
-										</div>
-										<div className="flex-1">
-											<div className="label">
-												<span className="label-text-alt">Preview</span>
-											</div>
-											<div
-												className="h-20 rounded-lg border-2 border-base-300 flex items-center justify-center"
-												style={{ backgroundColor: localBgColor }}>
-												<span
-													className="font-medium px-4 py-2 rounded"
-													style={{
-														backgroundColor: "rgba(255,255,255,0.2)",
-														backdropFilter: "blur(10px)",
-													}}>
-													Section Preview
-												</span>
-											</div>
-										</div>
-									</div>
-								</div>
-							</div>
-
-							{/* Color Presets for Section */}
-							<div className="card bg-base-200">
-								<div className="card-body">
-									<label className="label">
-										<span className="label-text font-medium">
-											Recommended Colors
-										</span>
-									</label>
-									<div className="grid grid-cols-5 lg:grid-cols-10 gap-2">
-										{colorPresets.map((color) => (
-											<button
-												key={color.value}
-												className="group relative w-10 h-10 rounded-lg border-2 border-base-300 transition-transform hover:scale-110 focus:scale-110 focus:outline-none focus:ring-2 focus:ring-primary"
-												style={{ backgroundColor: color.value }}
-												onClick={() => setLocalBgColor(color.value)}
-												aria-label={`Select ${color.name} background color`}
-												title={`${color.name}: ${color.value}`}>
-												<div className="absolute inset-0 rounded-lg border-2 border-base-100 opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity" />
-											</button>
-										))}
-									</div>
-								</div>
-							</div>
-						</div>
-					)}
+					style={{ maxHeight: "calc(90vh - 180px)" }}>
+					{editType === "section" ? renderSectionEditor() : renderBlockEditor()}
 				</div>
 
-				{/* Modal Footer */}
-				<div className="sticky bottom-0 z-10 bg-base-100 border-t border-base-300 px-6 py-4">
-					<div className="flex items-center justify-between">
-						<div className="text-sm text-base-content/60">
-							Changes are saved automatically when you close
-						</div>
-						<div className="flex gap-2">
-							<button
-								onClick={onClose}
-								className="btn btn-outline"
-								aria-label="Cancel changes">
-								Cancel
-							</button>
-							<button
-								onClick={handleSave}
-								className="btn btn-primary gap-2"
-								aria-label="Save changes">
-								<Save size={18} />
-								Save Changes
-							</button>
-						</div>
+				{/* Footer */}
+				<div className="sticky bottom-0 bg-base-100 border-t p-6">
+					<div className="flex items-center justify-end gap-3">
+						<button onClick={onClose} className="btn btn-outline">
+							Cancel
+						</button>
+						<button onClick={handleSave} className="btn btn-primary gap-2">
+							<Save size={18} />
+							Save Changes
+						</button>
 					</div>
 				</div>
 			</div>
-
-			{/* Backdrop */}
-			<div
-				className="modal-backdrop bg-black/50 backdrop-blur-sm transition-opacity duration-300"
-				onClick={onClose}
-				aria-hidden="true"
-			/>
+			<div className="modal-backdrop" onClick={onClose} />
 		</div>
 	);
 };

@@ -2,23 +2,24 @@ import { useState, useEffect } from "react";
 import useEditorStore from "./stores/useEditorStore";
 import PreviewPane from "./components/PreviewPane";
 import EditModal from "./components/EditModal";
+import { Upload, FileJson, Download, FolderOpen } from "lucide-react";
 
 function App() {
-	const {
-		jsonData,
-		importJson,
-		getJsonString,
-		setActiveSection,
-		setActiveBlock,
-	} = useEditorStore();
-	const [isModalOpen, setIsModalOpen] = useState(false);
+	const { jsonData, importJson, getJsonString } = useEditorStore();
 	const [jsonInput, setJsonInput] = useState("");
-	const [activeSectionId, setActiveSectionId] = useState(null);
-	const [activeBlockId, setActiveBlockId] = useState(null);
+	const [showImportModal, setShowImportModal] = useState(false);
+	const [isModalOpen, setIsModalOpen] = useState(false);
+	const [editingItem, setEditingItem] = useState({
+		sectionId: null,
+		blockId: null,
+		type: null,
+	});
 
 	const handleImport = () => {
 		if (jsonInput.trim()) {
 			importJson(jsonInput);
+			setShowImportModal(false);
+			setJsonInput("");
 		}
 	};
 
@@ -31,9 +32,9 @@ function App() {
 			try {
 				const content = e.target.result;
 				importJson(content);
-				setJsonInput(content);
 			} catch (error) {
 				console.error("Error reading file:", error);
+				alert("Error reading JSON file. Please check the format.");
 			}
 		};
 		reader.readAsText(file);
@@ -45,20 +46,17 @@ function App() {
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
 		a.href = url;
-		a.download = "kajabi-template-edited.json";
+		a.download = "kajabi-landing-page-edited.json";
 		a.click();
 		URL.revokeObjectURL(url);
 	};
 
-	const handleEditClick = (sectionId, blockId = null) => {
-		setActiveSectionId(sectionId);
-		setActiveBlockId(blockId);
-		setActiveSection(sectionId);
-		if (blockId) setActiveBlock(blockId);
+	const handleEditClick = (sectionId, blockId = null, type = "block") => {
+		setEditingItem({ sectionId, blockId, type });
 		setIsModalOpen(true);
 	};
 
-	// Initialize with sample data
+	// Initialize with empty state
 	useEffect(() => {
 		if (!jsonData) {
 			const emptyJson = {
@@ -72,141 +70,200 @@ function App() {
 	}, []);
 
 	return (
-		<div className="min-h-screen bg-base-200">
+		<div className="min-h-screen bg-base-100">
 			{/* Header */}
-			<header className="navbar bg-base-100 shadow-lg sticky top-0 z-50">
+			<header className="navbar bg-base-200 border-b sticky top-0 z-50 px-4">
 				<div className="flex-1">
-					<a className="btn btn-ghost text-xl">Kajabi Landing Page Editor</a>
+					<div className="flex items-center gap-2">
+						<FileJson className="text-primary" size={24} />
+						<span className="font-bold text-xl">
+							Kajabi Landing Page Editor
+						</span>
+					</div>
 				</div>
 				<div className="flex-none gap-2">
-					<div className="dropdown dropdown-end">
-						<label tabIndex={0} className="btn btn-outline btn-sm">
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								className="h-5 w-5"
-								fill="none"
-								viewBox="0 0 24 24"
-								stroke="currentColor">
-								<path
-									strokeLinecap="round"
-									strokeLinejoin="round"
-									strokeWidth={2}
-									d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-								/>
-							</svg>
-							Import
-						</label>
-						<ul
-							tabIndex={0}
-							className="dropdown-content menu p-2 shadow bg-base-100 rounded-box w-64">
-							<li>
-								<div className="form-control">
-									<input
-										type="file"
-										accept=".json"
-										onChange={handleFileUpload}
-										className="file-input file-input-bordered w-full max-w-xs"
-									/>
-								</div>
-							</li>
-							<li className="menu-title mt-2">Or Paste JSON</li>
-							<li>
-								<textarea
-									className="textarea textarea-bordered text-sm font-mono h-32"
-									placeholder="Paste your JSON here..."
-									value={jsonInput}
-									onChange={(e) => setJsonInput(e.target.value)}
-								/>
-								<button
-									onClick={handleImport}
-									className="btn btn-primary btn-sm mt-2">
-									Load JSON
-								</button>
-							</li>
-						</ul>
-					</div>
-					<button
-						onClick={handleExport}
-						className="btn btn-primary btn-sm"
-						disabled={!jsonData}>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							className="h-5 w-5"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke="currentColor">
-							<path
-								strokeLinecap="round"
-								strokeLinejoin="round"
-								strokeWidth={2}
-								d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-							/>
-						</svg>
-						Export
-					</button>
+					{jsonData ? (
+						<>
+							<button
+								onClick={() => setShowImportModal(true)}
+								className="btn btn-outline btn-sm gap-2">
+								<Upload size={16} />
+								Import New
+							</button>
+							<button
+								onClick={handleExport}
+								className="btn btn-primary btn-sm gap-2">
+								<Download size={16} />
+								Export JSON
+							</button>
+						</>
+					) : (
+						<button
+							onClick={() => setShowImportModal(true)}
+							className="btn btn-primary gap-2">
+							<FolderOpen size={20} />
+							Import JSON
+						</button>
+					)}
 				</div>
 			</header>
 
 			<div className="container mx-auto px-4 py-6">
-				{/* JSON Import Area */}
-				{!jsonData && (
-					<div className="hero min-h-[80vh]">
+				{/* Import Modal */}
+				{showImportModal && (
+					<div className="modal modal-open">
+						<div className="modal-box max-w-2xl">
+							<div className="flex items-center justify-between mb-6">
+								<h3 className="text-xl font-bold flex items-center gap-2">
+									<FileJson size={24} />
+									Import Kajabi JSON
+								</h3>
+								<button
+									onClick={() => setShowImportModal(false)}
+									className="btn btn-circle btn-sm btn-ghost">
+									✕
+								</button>
+							</div>
+
+							<div className="space-y-4">
+								{/* File Upload */}
+								<div className="card bg-base-200">
+									<div className="card-body">
+										<div className="flex flex-col items-center justify-center p-8">
+											<Upload size={48} className="text-base-content/50 mb-4" />
+											<h4 className="font-medium mb-2">Upload JSON File</h4>
+											<p className="text-sm text-base-content/60 mb-4">
+												Upload your Kajabi landing page JSON file
+											</p>
+											<label className="btn btn-primary gap-2 cursor-pointer">
+												<Upload size={18} />
+												Choose File
+												<input
+													type="file"
+													accept=".json"
+													onChange={handleFileUpload}
+													className="hidden"
+												/>
+											</label>
+										</div>
+									</div>
+								</div>
+
+								<div className="divider">OR</div>
+
+								{/* Textarea for pasting JSON */}
+								<div className="card bg-base-200">
+									<div className="card-body">
+										<h4 className="font-medium mb-4">Paste JSON Content</h4>
+										<textarea
+											className="textarea textarea-bordered w-full h-48 font-mono text-sm"
+											placeholder="Paste your Kajabi JSON here..."
+											value={jsonInput}
+											onChange={(e) => setJsonInput(e.target.value)}
+										/>
+										<div className="mt-4 flex justify-end gap-2">
+											<button
+												onClick={() => setShowImportModal(false)}
+												className="btn btn-outline">
+												Cancel
+											</button>
+											<button
+												onClick={handleImport}
+												className="btn btn-primary"
+												disabled={!jsonInput.trim()}>
+												Load & Edit
+											</button>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+						<div
+							className="modal-backdrop"
+							onClick={() => setShowImportModal(false)}
+						/>
+					</div>
+				)}
+
+				{/* Main Content */}
+				{!jsonData ? (
+					<div className="hero min-h-[70vh]">
 						<div className="hero-content text-center">
 							<div className="max-w-md">
-								<h1 className="text-5xl font-bold">Kajabi Editor</h1>
-								<p className="py-6">
-									Import your Kajabi landing page JSON to start editing text and
-									colors interactively.
+								<div className="mb-8">
+									<FileJson size={64} className="text-primary mx-auto" />
+								</div>
+								<h1 className="text-3xl font-bold mb-4">
+									Kajabi Landing Page Editor
+								</h1>
+								<p className="text-base-content/70 mb-8">
+									Edit your Kajabi landing pages visually. Import your JSON to
+									start editing content, styles, and layout.
 								</p>
 								<div className="space-y-4">
-									<input
-										type="file"
-										accept=".json"
-										onChange={handleFileUpload}
-										className="file-input file-input-bordered file-input-lg w-full"
-									/>
-									<div className="divider">OR</div>
-									<textarea
-										className="textarea textarea-bordered w-full h-48 font-mono text-sm"
-										placeholder="Paste your Kajabi JSON here..."
-										value={jsonInput}
-										onChange={(e) => setJsonInput(e.target.value)}
-									/>
 									<button
-										onClick={handleImport}
-										className="btn btn-primary btn-lg w-full">
-										Start Editing
+										onClick={() => setShowImportModal(true)}
+										className="btn btn-primary btn-lg w-full gap-2">
+										<Upload size={20} />
+										Import JSON File
 									</button>
+									<div className="text-sm text-base-content/50">
+										Supported: Sections, Text, Images, CTAs, and all Kajabi
+										block types
+									</div>
 								</div>
 							</div>
 						</div>
 					</div>
-				)}
-
-				{/* Main Preview */}
-				{jsonData && (
+				) : (
 					<div className="space-y-6">
 						<div className="text-center mb-8">
-							<h1 className="text-3xl font-bold mb-2">Interactive Preview</h1>
-							<p className="text-gray-600">
-								Click on any section or element to edit text and colors
+							<h1 className="text-2xl font-bold mb-2">Landing Page Preview</h1>
+							<p className="text-base-content/60">
+								Hover over sections and blocks to edit. Changes save
+								automatically.
 							</p>
 						</div>
 
 						<PreviewPane onEditClick={handleEditClick} />
 
 						{/* Edit Modal */}
-						{isModalOpen && (
-							<EditModal
-								sectionId={activeSectionId}
-								blockId={activeBlockId}
-								isOpen={isModalOpen}
-								onClose={() => setIsModalOpen(false)}
-							/>
-						)}
+						<EditModal
+							sectionId={editingItem.sectionId}
+							blockId={editingItem.blockId}
+							editType={editingItem.type}
+							isOpen={isModalOpen}
+							onClose={() => setIsModalOpen(false)}
+						/>
 					</div>
 				)}
 			</div>
+
+			{/* Floating Help Button */}
+			{jsonData && (
+				<div className="fixed bottom-6 right-6 z-50">
+					<div className="dropdown dropdown-top dropdown-end">
+						<label
+							tabIndex={0}
+							className="btn btn-circle btn-primary shadow-lg">
+							?
+						</label>
+						<div
+							tabIndex={0}
+							className="dropdown-content card bg-base-100 w-64 p-4 shadow-xl">
+							<div className="space-y-2">
+								<h4 className="font-bold">How to Edit</h4>
+								<ul className="text-sm space-y-1">
+									<li>• Hover over any element to see edit button</li>
+									<li>• Click edit button to modify</li>
+									<li>• Changes save automatically</li>
+									<li>• Export JSON when done</li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }

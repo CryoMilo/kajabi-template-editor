@@ -15,8 +15,8 @@ const useEditorStore = create((set, get) => ({
 		}
 	},
 
-	// Focused actions for text and color editing
-	updateText: (path, newText) => {
+	// Update any property by path
+	updateProperty: (path, value) => {
 		const { jsonData } = get();
 		if (!jsonData) return;
 
@@ -31,67 +31,62 @@ const useEditorStore = create((set, get) => ({
 			current = current[keys[i]];
 		}
 
-		current[keys[keys.length - 1]] = newText;
+		current[keys[keys.length - 1]] = value;
 		set({ jsonData: newData });
 	},
 
-	updateColor: (path, newColor) => {
-		const { jsonData } = get();
-		if (!jsonData) return;
-
-		const newData = JSON.parse(JSON.stringify(jsonData));
-		const keys = path.split(".");
-		let current = newData;
-
-		for (let i = 0; i < keys.length - 1; i++) {
-			if (!current[keys[i]]) {
-				current[keys[i]] = {};
-			}
-			current = current[keys[i]];
-		}
-
-		current[keys[keys.length - 1]] = newColor;
-		set({ jsonData: newData });
-	},
-
-	updateSectionBackground: (sectionId, newColor) => {
+	// Section editing
+	updateSection: (sectionId, updates) => {
 		const { jsonData } = get();
 		if (!jsonData?.current?.sections?.[sectionId]) return;
 
 		const newData = JSON.parse(JSON.stringify(jsonData));
-		newData.current.sections[sectionId].settings.background_color = newColor;
+		const section = newData.current.sections[sectionId];
+
+		Object.keys(updates).forEach((key) => {
+			if (key.includes(".")) {
+				const keys = key.split(".");
+				let current = section;
+				for (let i = 0; i < keys.length - 1; i++) {
+					if (!current[keys[i]]) current[keys[i]] = {};
+					current = current[keys[i]];
+				}
+				current[keys[keys.length - 1]] = updates[key];
+			} else {
+				section[key] = updates[key];
+			}
+		});
+
 		set({ jsonData: newData });
 	},
 
-	updateBlockText: (sectionId, blockId, newText) => {
-		const { jsonData } = get();
-		if (!jsonData?.current?.sections?.[sectionId]?.blocks?.[blockId]) return;
-
-		const newData = JSON.parse(JSON.stringify(jsonData));
-		newData.current.sections[sectionId].blocks[blockId].settings.text = newText;
-		set({ jsonData: newData });
-	},
-
-	updateBlockColor: (sectionId, blockId, colorType, newColor) => {
+	// Block editing
+	updateBlock: (sectionId, blockId, updates) => {
 		const { jsonData } = get();
 		const block = jsonData?.current?.sections?.[sectionId]?.blocks?.[blockId];
 		if (!block) return;
 
 		const newData = JSON.parse(JSON.stringify(jsonData));
-		const colorKey =
-			colorType === "text"
-				? "color_body"
-				: colorType === "background"
-				? "background_color"
-				: colorType;
-		newData.current.sections[sectionId].blocks[blockId].settings[colorKey] =
-			newColor;
+		const targetBlock = newData.current.sections[sectionId].blocks[blockId];
+
+		Object.keys(updates).forEach((key) => {
+			if (key.includes(".")) {
+				const keys = key.split(".");
+				let current = targetBlock;
+				for (let i = 0; i < keys.length - 1; i++) {
+					if (!current[keys[i]]) current[keys[i]] = {};
+					current = current[keys[i]];
+				}
+				current[keys[keys.length - 1]] = updates[key];
+			} else {
+				targetBlock[key] = updates[key];
+			}
+		});
+
 		set({ jsonData: newData });
 	},
 
 	setMobileView: (isMobile) => set({ isMobileView: isMobile }),
-	setActiveSection: (sectionId) => set({ activeSection: sectionId }),
-	setActiveBlock: (blockId) => set({ activeBlock: blockId }),
 
 	getJsonString: () => {
 		const { jsonData } = get();
@@ -111,10 +106,25 @@ const useEditorStore = create((set, get) => ({
 	getAllSections: () => {
 		const { jsonData } = get();
 		if (!jsonData?.current?.sections) return [];
-		return Object.entries(jsonData.current.sections).map(([id, data]) => ({
-			id,
-			...data,
-		}));
+
+		// Filter out unwanted sections
+		return Object.entries(jsonData.current.sections)
+			.filter(
+				([, section]) =>
+					section.type !== "exit_pop" &&
+					section.type !== "two_step" &&
+					section.type !== "header" &&
+					section.type !== "footer"
+			)
+			.map(([id, data]) => ({
+				id,
+				...data,
+			}));
+	},
+
+	getContentOrder: () => {
+		const { jsonData } = get();
+		return jsonData?.current?.content_for_index || [];
 	},
 }));
 
