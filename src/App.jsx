@@ -1,16 +1,20 @@
 import { useState, useEffect } from "react";
 import useEditorStore from "./stores/useEditorStore";
-import SectionEditor from "./components/SectionEditor";
-import BlockEditor from "./components/BlockEditor";
 import PreviewPane from "./components/PreviewPane";
-import JSONViewer from "./components/JSONViewer";
-import MobileToggle from "./components/MobileToggle";
+import EditModal from "./components/EditModal";
 
 function App() {
-	const { jsonData, importJson, setActiveSection, getJsonString } =
-		useEditorStore();
+	const {
+		jsonData,
+		importJson,
+		getJsonString,
+		setActiveSection,
+		setActiveBlock,
+	} = useEditorStore();
+	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [jsonInput, setJsonInput] = useState("");
-	const [viewMode, setViewMode] = useState("split"); // 'split', 'preview', 'editor'
+	const [activeSectionId, setActiveSectionId] = useState(null);
+	const [activeBlockId, setActiveBlockId] = useState(null);
 
 	const handleImport = () => {
 		if (jsonInput.trim()) {
@@ -46,47 +50,99 @@ function App() {
 		URL.revokeObjectURL(url);
 	};
 
+	const handleEditClick = (sectionId, blockId = null) => {
+		setActiveSectionId(sectionId);
+		setActiveBlockId(blockId);
+		setActiveSection(sectionId);
+		if (blockId) setActiveBlock(blockId);
+		setIsModalOpen(true);
+	};
+
 	// Initialize with sample data
 	useEffect(() => {
 		if (!jsonData) {
-			// You can load a sample JSON here
-			fetch("/sample-kajabi.json")
-				.then((res) => res.json())
-				.then((data) => importJson(JSON.stringify(data)))
-				.catch(() => {
-					// Fallback empty state
-					const emptyJson = {
-						current: {
-							sections: {},
-							content_for_index: [],
-						},
-					};
-					importJson(JSON.stringify(emptyJson));
-				});
+			const emptyJson = {
+				current: {
+					sections: {},
+					content_for_index: [],
+				},
+			};
+			importJson(JSON.stringify(emptyJson));
 		}
 	}, []);
 
 	return (
 		<div className="min-h-screen bg-base-200">
 			{/* Header */}
-			<header className="navbar bg-base-100 shadow-lg">
+			<header className="navbar bg-base-100 shadow-lg sticky top-0 z-50">
 				<div className="flex-1">
-					<a className="btn btn-ghost text-xl">Kajabi JSON Editor</a>
+					<a className="btn btn-ghost text-xl">Kajabi Landing Page Editor</a>
 				</div>
 				<div className="flex-none gap-2">
-					<div className="form-control">
-						<input
-							type="file"
-							accept=".json"
-							onChange={handleFileUpload}
-							className="file-input file-input-bordered file-input-sm"
-						/>
+					<div className="dropdown dropdown-end">
+						<label tabIndex={0} className="btn btn-outline btn-sm">
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								className="h-5 w-5"
+								fill="none"
+								viewBox="0 0 24 24"
+								stroke="currentColor">
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+								/>
+							</svg>
+							Import
+						</label>
+						<ul
+							tabIndex={0}
+							className="dropdown-content menu p-2 shadow bg-base-100 rounded-box w-64">
+							<li>
+								<div className="form-control">
+									<input
+										type="file"
+										accept=".json"
+										onChange={handleFileUpload}
+										className="file-input file-input-bordered w-full max-w-xs"
+									/>
+								</div>
+							</li>
+							<li className="menu-title mt-2">Or Paste JSON</li>
+							<li>
+								<textarea
+									className="textarea textarea-bordered text-sm font-mono h-32"
+									placeholder="Paste your JSON here..."
+									value={jsonInput}
+									onChange={(e) => setJsonInput(e.target.value)}
+								/>
+								<button
+									onClick={handleImport}
+									className="btn btn-primary btn-sm mt-2">
+									Load JSON
+								</button>
+							</li>
+						</ul>
 					</div>
 					<button
 						onClick={handleExport}
 						className="btn btn-primary btn-sm"
 						disabled={!jsonData}>
-						Export JSON
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							className="h-5 w-5"
+							fill="none"
+							viewBox="0 0 24 24"
+							stroke="currentColor">
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+							/>
+						</svg>
+						Export
 					</button>
 				</div>
 			</header>
@@ -94,132 +150,61 @@ function App() {
 			<div className="container mx-auto px-4 py-6">
 				{/* JSON Import Area */}
 				{!jsonData && (
-					<div className="card bg-base-100 shadow-xl mb-6">
-						<div className="card-body">
-							<h2 className="card-title">Import Kajabi JSON</h2>
-							<div className="form-control">
-								<label className="label">
-									<span className="label-text">Paste your JSON data</span>
-								</label>
-								<textarea
-									className="textarea textarea-bordered h-64 font-mono text-sm"
-									placeholder="Paste your Kajabi JSON here..."
-									value={jsonInput}
-									onChange={(e) => setJsonInput(e.target.value)}
-								/>
-							</div>
-							<div className="card-actions justify-end mt-4">
-								<button onClick={handleImport} className="btn btn-primary">
-									Import JSON
-								</button>
+					<div className="hero min-h-[80vh]">
+						<div className="hero-content text-center">
+							<div className="max-w-md">
+								<h1 className="text-5xl font-bold">Kajabi Editor</h1>
+								<p className="py-6">
+									Import your Kajabi landing page JSON to start editing text and
+									colors interactively.
+								</p>
+								<div className="space-y-4">
+									<input
+										type="file"
+										accept=".json"
+										onChange={handleFileUpload}
+										className="file-input file-input-bordered file-input-lg w-full"
+									/>
+									<div className="divider">OR</div>
+									<textarea
+										className="textarea textarea-bordered w-full h-48 font-mono text-sm"
+										placeholder="Paste your Kajabi JSON here..."
+										value={jsonInput}
+										onChange={(e) => setJsonInput(e.target.value)}
+									/>
+									<button
+										onClick={handleImport}
+										className="btn btn-primary btn-lg w-full">
+										Start Editing
+									</button>
+								</div>
 							</div>
 						</div>
 					</div>
 				)}
 
-				{/* Main Editor */}
+				{/* Main Preview */}
 				{jsonData && (
-					<>
-						{/* View Mode Toggle */}
-						<div className="tabs tabs-boxed mb-6 justify-center">
-							<button
-								className={`tab ${viewMode === "split" ? "tab-active" : ""}`}
-								onClick={() => setViewMode("split")}>
-								Split View
-							</button>
-							<button
-								className={`tab ${viewMode === "preview" ? "tab-active" : ""}`}
-								onClick={() => setViewMode("preview")}>
-								Preview Only
-							</button>
-							<button
-								className={`tab ${viewMode === "editor" ? "tab-active" : ""}`}
-								onClick={() => setViewMode("editor")}>
-								Editor Only
-							</button>
+					<div className="space-y-6">
+						<div className="text-center mb-8">
+							<h1 className="text-3xl font-bold mb-2">Interactive Preview</h1>
+							<p className="text-gray-600">
+								Click on any section or element to edit text and colors
+							</p>
 						</div>
 
-						{/* Mobile Toggle */}
-						<div className="mb-6">
-							<MobileToggle />
-						</div>
+						<PreviewPane onEditClick={handleEditClick} />
 
-						<div
-							className={`grid gap-6 ${
-								viewMode === "split"
-									? "grid-cols-1 lg:grid-cols-2"
-									: "grid-cols-1"
-							}`}>
-							{/* Preview Pane */}
-							{(viewMode === "split" || viewMode === "preview") && (
-								<div
-									className={`${viewMode === "preview" ? "col-span-2" : ""}`}>
-									<PreviewPane />
-								</div>
-							)}
-
-							{/* Editor Pane */}
-							{(viewMode === "split" || viewMode === "editor") && (
-								<div className={`${viewMode === "editor" ? "col-span-2" : ""}`}>
-									<div className="space-y-6">
-										{/* Section List */}
-										<div className="card bg-base-100 shadow-xl">
-											<div className="card-body">
-												<h2 className="card-title">Sections</h2>
-												<div className="overflow-x-auto">
-													<table className="table table-zebra">
-														<thead>
-															<tr>
-																<th>Name</th>
-																<th>Type</th>
-																<th>Blocks</th>
-																<th>Actions</th>
-															</tr>
-														</thead>
-														<tbody>
-															{Object.entries(
-																jsonData.current.sections || {}
-															).map(([id, section]) => (
-																<tr key={id}>
-																	<td>{section.name}</td>
-																	<td>
-																		<span className="badge badge-info">
-																			{section.type}
-																		</span>
-																	</td>
-																	<td>
-																		<span className="badge">
-																			{Object.keys(section.blocks || {}).length}
-																		</span>
-																	</td>
-																	<td>
-																		<button
-																			onClick={() => setActiveSection(id)}
-																			className="btn btn-sm btn-outline">
-																			Edit
-																		</button>
-																	</td>
-																</tr>
-															))}
-														</tbody>
-													</table>
-												</div>
-											</div>
-										</div>
-
-										{/* Section Editor */}
-										<SectionEditor />
-
-										{/* Block Editor */}
-										<BlockEditor />
-
-										{/* JSON Viewer */}
-										<JSONViewer />
-									</div>
-								</div>
-							)}
-						</div>
-					</>
+						{/* Edit Modal */}
+						{isModalOpen && (
+							<EditModal
+								sectionId={activeSectionId}
+								blockId={activeBlockId}
+								isOpen={isModalOpen}
+								onClose={() => setIsModalOpen(false)}
+							/>
+						)}
+					</div>
 				)}
 			</div>
 		</div>
